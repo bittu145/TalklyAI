@@ -108,6 +108,8 @@ app.include_router(access_requests_router, prefix="/api/v1/access-requests")
 app.include_router(access_requests_router, prefix="/api/v1/admin/access-requests")
 from routes.whatsapp_routes import whatsapp_router
 app.include_router(whatsapp_router)
+from routes.livekit_routes import livekit_router
+app.include_router(livekit_router)
 
 from services.billing_service import billing_service
 @app.get("/")

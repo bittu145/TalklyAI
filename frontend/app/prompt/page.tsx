@@ -12,11 +12,13 @@ import {
   Stethoscope,
   GraduationCap,
   CreditCard,
-  Briefcase
+  Briefcase,
+  Mic
 } from 'lucide-react'
 import AppLayout from '@/components/layout/AppLayout'
 import { fetchApi } from '@/lib/api'
 import { useAuth } from '@/components/providers/AuthProvider'
+import LiveVoicePlayground from '@/components/voice/LiveVoicePlayground'
 
 interface IndustryTemplate {
   id: string
@@ -130,6 +132,7 @@ export default function PromptPage() {
   const [publishing, setPublishing] = useState(false)
   const [promptStatus, setPromptStatus] = useState<string>('Draft')
   const [showTestModal, setShowTestModal] = useState(false)
+  const [showLiveVoicePlayground, setShowLiveVoicePlayground] = useState(false)
   const [testPhone, setTestPhone] = useState('')
   const [selectedIndustry, setSelectedIndustry] = useState<string>('healthcare')
 
@@ -237,9 +240,16 @@ export default function PromptPage() {
           <h1 className="mt-2 text-3xl font-bold tracking-[-0.06em] sm:text-[34px]">Agent Configuration</h1>
           <p className="mt-2 text-sm text-muted-foreground">Manage your AI agent's instructions, use-case presets, and behavior.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setShowLiveVoicePlayground(true)}
+            className="flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-xs font-bold shadow-md hover:opacity-90 transition-all cursor-pointer"
+            style={{ backgroundColor: '#059669', color: '#ffffff' }}
+          >
+            <Mic size={15} className="text-white" /> Test in Browser (LiveKit)
+          </button>
           <button onClick={() => setShowTestModal(true)} className="flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5 text-xs font-semibold hover:bg-muted">
-            <Play size={15} />Test Agent
+            <Play size={15} />Test on Phone
           </button>
           <button onClick={handleSave} disabled={saving} className="flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5 text-xs font-semibold hover:bg-muted disabled:opacity-50">
             <Save size={15} />{saving ? "Saving..." : "Save Draft"}
@@ -415,6 +425,15 @@ export default function PromptPage() {
           </div>
         </div>
       )}
+
+      {/* In-Browser LiveKit Voice Playground Modal */}
+      <LiveVoicePlayground
+        isOpen={showLiveVoicePlayground}
+        onClose={() => setShowLiveVoicePlayground(false)}
+        promptText={promptText}
+        welcomeMessage={welcomeMessage}
+        industry={selectedIndustry}
+      />
     </AppLayout>
   )
 }
