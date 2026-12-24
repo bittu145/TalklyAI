@@ -9,6 +9,8 @@ dist/
 .env
 .env.local
 *.env*
+!.env.example
+!backend/.env.example
 .venv
 venv/
 node_modules/
