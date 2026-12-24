@@ -1454,8 +1454,10 @@ async def trigger_bolna_call(payload: dict = Body(...), current_user: dict = Dep
                 if company_engine == "decoupled" and welcome_text:
                     from routes.plivo_decoupled import prewarm_decoupled_greeting
                     from services.bakbak_tts import bakbak_voice_for
-                    lang_hint = "hi" if any("\u0900" <= c <= "\u097f" for c in welcome_text) else "en"
-                    b_voice = bakbak_voice_for(lang_hint)
+                    # Detect script from welcome text to pick the right TTS voice.
+                    # Devanagari=Hindi, Bengali, Gujarati, Gurmukhi, Tamil, Telugu,
+                    # Kannada, Malayalam detected; unknown scripts fall back to en-in.
+                    b_voice = bakbak_voice_for(None, text_hint=welcome_text)
                     if b_voice:
                         prewarm_decoupled_greeting(
                             call_id=lead_id,
@@ -1734,7 +1736,7 @@ async def process_bulk_calls(contacts: list, campaign_language: str = "English",
                         from routes.plivo_decoupled import prewarm_decoupled_greeting
                         from services.bakbak_tts import bakbak_voice_for
                         lang_hint = "hi" if any("\u0900" <= c <= "\u097f" for c in welcome_text) else "en"
-                        b_voice = bakbak_voice_for(lang_hint)
+                        b_voice = bakbak_voice_for(None, text_hint=welcome_text)
                         if b_voice:
                             prewarm_decoupled_greeting(
                                 call_id=lead_id,

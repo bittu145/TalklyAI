@@ -30,6 +30,10 @@ CRITICAL VOICE AGENT RULES THAT MUST BE ENFORCED IN THE GENERATED PROMPT:
      The welcome_message and system prompt must be in natural conversational Hindi/Hinglish.
      The welcome_message MUST be in Hindi/Hinglish: e.g. "नमस्ते {{customer_name}}, मैं {agent_name} हूँ {{company_name}} से। आपके {{offering}} के लिए बात करने के लिए कॉल किया है। क्या अभी 2 मिनट बात करना convenient है?"
      IMPORTANT RULE 3 inside the generated prompt MUST state: "IMPORTANT RULE 3: Converse in natural Hindi/Hinglish, keeping spoken turns concise."
+   - IF PRIMARY LANGUAGE IS AN INDIC REGIONAL LANGUAGE (GUJARATI, BENGALI, TAMIL, TELUGU, KANNADA, MALAYALAM, MARATHI, PUNJABI, ASSAMESE, ODIA):
+     The entire welcome_message, inbound_welcome_message, outbound prompt, and inbound_prompt MUST be written 100% in that native language's authentic script (e.g. Gujarati script for Gujarati, Telugu script for Telugu, Bengali script for Bengali, Tamil script for Tamil, etc.)!
+     The welcome_message must greet the customer politely in that language and confirm if they have a quick minute.
+     IMPORTANT RULE 3 inside the generated prompt MUST state: "IMPORTANT RULE 3: Converse strictly in natural {language}, keeping spoken turns concise (under 12 words per turn)."
 4. CALL-TO-ACTION & WRAP-UP: Guide the prospect toward the primary objective (e.g. booking a demo, scheduling a site visit or consultation, securing a promise to pay). When the objective is agreed, say a warm, polite goodbye and execute the `end_call` function.
 5. STORE / SHOP ADDRESS & LOCATION RULES (MANDATORY FOR RETAIL, SHOPS & PHYSICAL BUSINESSES):
    - Use `{{shop_address}}` as the single source of truth for the complete shop address.

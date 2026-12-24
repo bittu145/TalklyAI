@@ -254,8 +254,16 @@ export function AutoBuildWizard(props: {
                     <option value="Indian English">Indian English (Professional & Fluent)</option>
                     <option value="Hindi / Hinglish">Hindi / Hinglish (Code-mixed Natural Indian)</option>
                     <option value="Pure Hindi">Pure Hindi (Polite & Traditional)</option>
-                    <option value="Tamil">Tamil (Urban Native)</option>
-                    <option value="Telugu">Telugu (Urban Native)</option>
+                    <option value="Gujarati">Gujarati (ગુજરાતી Native)</option>
+                    <option value="Bengali">Bengali (বাংলা Native)</option>
+                    <option value="Tamil">Tamil (தமிழ் Urban Native)</option>
+                    <option value="Telugu">Telugu (తెలుగు Urban Native)</option>
+                    <option value="Kannada">Kannada (ಕನ್ನಡ Native)</option>
+                    <option value="Malayalam">Malayalam (മലയാളം Native)</option>
+                    <option value="Marathi">Marathi (मराठी Native)</option>
+                    <option value="Punjabi">Punjabi (ਪੰਜਾਬੀ Native)</option>
+                    <option value="Assamese">Assamese (অসমীয়া Native)</option>
+                    <option value="Odia">Odia (ଓଡ଼ିଆ Native)</option>
                   </Select>
                 </Field>
                 <Field label="Voice personality & tone">
