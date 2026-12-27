@@ -1,7 +1,7 @@
 # Fact-Check: "TalklyAI Analysis" (ChatGPT Competitive Report)
 
 A review of `TalklyAi Analysis.pdf` against the actual Talkly codebase (`server.py`, `routes/`, `services/`,
-`requirements.txt`, `technical_document.md`) — not against Novalantis' marketing site or demo, which is
+`requirements.txt`, `docs/architecture/technical_document.md`) — not against Novalantis' marketing site or demo, which is
 what the original report was built from.
 
 ## Bottom line
@@ -22,7 +22,7 @@ product can't back up the moment a prospect or investor asks a specific technica
 | Integrated with Vertex AI Search for knowledge-grounding | No Google Cloud or Vertex AI dependency exists in `requirements.txt` or anywhere in the code. No RAG/knowledge-grounding layer is implemented. |
 | Softphone GUI — real-time transcription, knowledge-base suggestions, auto-extraction | The dashboard is post-call analytics (campaigns, leads, calls, billing), not a live agent softphone interface. Transcript analysis happens after the call ends, via `process_audio.py` — not in real time during it. |
 | Sub-400ms latency; 99.9% SLA | Neither metric is measured, logged, or guaranteed anywhere in the code. Reads as a generic enterprise-SaaS claim, not something grounded in Talkly's own stack. |
-| Built on ElevenLabs TTS and Google STT (Chirp3) | Talkly never touches STT/TTS directly — the entire voice stack (ASR/LLM/TTS, per agent) is configured on Bolna's own dashboard, outside this repo (`technical_document.md` §11: "Bolna voice-stack config isn't in this repo"). Talkly has no visibility into which providers Bolna uses underneath. |
+| Built on ElevenLabs TTS and Google STT (Chirp3) | Talkly never touches STT/TTS directly — the entire voice stack (ASR/LLM/TTS, per agent) is configured on Bolna's own dashboard, outside this repo (`docs/architecture/technical_document.md` §11: "Bolna voice-stack config isn't in this repo"). Talkly has no visibility into which providers Bolna uses underneath. |
 | Target segments: BFSI, retail, services | The domain model says otherwise: `leads` has `property`/`location` fields, `campaigns` has a `property` field, and the team's own technical document states Novalantis already runs TalklyAI in production "for Real State" (real estate). The evidence points to real estate as the actual vertical, not BFSI/retail. |
 
 ## Is the competitor data trustworthy?

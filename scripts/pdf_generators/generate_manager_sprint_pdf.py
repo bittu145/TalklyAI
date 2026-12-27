@@ -254,7 +254,7 @@ def generate_pdf():
         pdf.multi_cell(173, 4.2, f' {c}', new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     # Save
-    out_path = 'Talkly_Sprint_Plan_Manager.pdf'
+    out_path = '../../Talkly_Sprint_Plan_Manager.pdf'
     pdf.output(out_path)
     print(f"Manager PDF generated successfully: {out_path}")
 

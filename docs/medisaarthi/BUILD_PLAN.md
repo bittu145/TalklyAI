@@ -1,7 +1,7 @@
 # MediSaarthi — Build Plan
 
 Status: draft v1 · scope: grant-funded POC (₹10L, 6 months, 1–2 NCR pilot sites)
-Companion to: `MediSaarthi___Pitch_Deck_20261014-Updated.pdf`, `technical_document.md` (Talkly architecture)
+Companion to: `MediSaarthi___Pitch_Deck_20261014-Updated.pdf`, `docs/architecture/technical_document.md` (Talkly architecture)
 
 This document is written to be built against. It assumes MediSaarthi ships as a healthcare
 vertical inside the existing Talkly codebase (FastAPI + MongoDB backend, Next.js frontend,
@@ -78,7 +78,7 @@ what "done" means — use these as acceptance criteria, not the deck's marketing
   events) retained per DPDP requirements, separate from normal application logs.
 - **Billing**: two streams per the deck — per-facility annual SaaS + per-call usage pricing.
   This is structurally the same shape as Talkly's existing wallet + `company_subscriptions`
-  dual model (§9 of `technical_document.md`) — reuse, don't rebuild.
+  dual model (§9 of `docs/architecture/technical_document.md`) — reuse, don't rebuild.
 
 ### 1.4 Non-functional requirements
 

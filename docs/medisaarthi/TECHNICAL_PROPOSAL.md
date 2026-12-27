@@ -22,7 +22,7 @@ re-litigated:
    and can be argued with. It's enforced by what content the agent physically has access to: if the discharge
    instructions aren't in its context, it can't repeat them wrong.
 4. **Design for what Bolna actually exposes, not what the pitch deck assumes.** Bolna's documented mechanism is
-   `agent_id` + recipient + webhook + prompt-template variables (confirmed in `technical_document.md` §8) — there is
+   `agent_id` + recipient + webhook + prompt-template variables (confirmed in `docs/architecture/technical_document.md` §8) — there is
    no confirmed live mid-call API in this codebase today. Every design below is written to work with that mechanism
    first, with the more ambitious version flagged as conditional on confirming Bolna's actual tool-calling support.
 
@@ -99,7 +99,7 @@ polling (a few seconds) from the dashboard is an acceptable POC-grade substitute
 ## 4. Knowledge grounding (RAG) — scoped for what Bolna can actually consume
 
 Bolna's call-trigger mechanism takes `agent_welcome_message` and prompt-template variables, not an arbitrary live
-retrieval call mid-conversation (per `technical_document.md` §8, Talkly "only sends... prompt-template variables").
+retrieval call mid-conversation (per `docs/architecture/technical_document.md` §8, Talkly "only sends... prompt-template variables").
 That constrains the realistic POC design:
 
 - **Grounding at call-trigger time, not mid-call retrieval.** When a call is triggered — inbound (once the patient

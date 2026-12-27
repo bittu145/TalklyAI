@@ -385,7 +385,9 @@ def build_simple_pdf():
         "4. Stay Confident: You built a working, live product. Most founders only show PowerPoint slides. You are showing a REAL working phone call!"
     ], "green")
 
-    output_path = os.path.join(os.getcwd(), "Talkly_Investor_Demo_Master_Script.pdf")
+    # Output to repo root regardless of where the script is invoked from
+    root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    output_path = os.path.join(root_dir, "Talkly_Investor_Demo_Master_Script.pdf")
     pdf.output(output_path)
     print(f"Simple English PDF generated successfully at: {output_path}")
 
