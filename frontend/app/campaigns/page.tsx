@@ -399,34 +399,30 @@ export default function CampaignsPage() {
               className={`${controlCls} w-full pl-10 pr-3 placeholder:text-ds-ink-3 [&::-webkit-search-cancel-button]:hidden`}
             />
           </div>
-          <div className="relative min-w-[140px] flex-1 sm:flex-none">
-            <select
-              value={industryFilter}
-              onChange={(e) => setIndustryFilter(e.target.value)}
-              aria-label="Filter by industry"
-              className={`${controlCls} w-full cursor-pointer appearance-none pl-3.5 pr-9 font-medium sm:w-auto`}
-            >
-              <option value="all">All Industries</option>
-              {industryOptions.map((ind) => (
-                <option key={ind} value={ind}>{sectorLabel(ind)}</option>
-              ))}
-            </select>
-            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-ink-2" />
-          </div>
-          <div className="relative min-w-[140px] flex-1 sm:flex-none">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              aria-label="Filter by status"
-              className={`${controlCls} w-full cursor-pointer appearance-none pl-3.5 pr-9 font-medium sm:w-auto`}
-            >
-              <option value="all">All Status</option>
-              <option value="active">Active</option>
-              <option value="paused">Paused</option>
-              <option value="completed">Completed</option>
-            </select>
-            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-ink-2" />
-          </div>
+          <Select
+            value={industryFilter}
+            onChange={(e) => setIndustryFilter(e.target.value)}
+            aria-label="Filter by industry"
+            wrapperClassName="min-w-[140px] flex-1 sm:min-w-[160px] sm:flex-none"
+            className="h-10 rounded-lg text-[15px] font-medium"
+          >
+            <option value="all">All Industries</option>
+            {industryOptions.map((ind) => (
+              <option key={ind} value={ind}>{sectorLabel(ind)}</option>
+            ))}
+          </Select>
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter by status"
+            wrapperClassName="min-w-[140px] flex-1 sm:min-w-[150px] sm:flex-none"
+            className="h-10 rounded-lg text-[15px] font-medium"
+          >
+            <option value="all">All Status</option>
+            <option value="active">Active</option>
+            <option value="paused">Paused</option>
+            <option value="completed">Completed</option>
+          </Select>
           <div className="flex w-full justify-end sm:ml-auto sm:w-auto">
             <button onClick={handleDownload} title="Export as CSV" className={`${controlCls} inline-flex items-center gap-2 bg-ds-surface px-3.5 font-semibold hover:bg-ds-line/40`}>
               <Download size={16} strokeWidth={1.75} />Export

@@ -5,6 +5,7 @@ import { Download, Phone, Sparkles, MessageSquare, Trash2, CircleDollarSign, Pho
 import AppLayout from '@/components/layout/AppLayout'
 import { fetchApi, fetchBlob, downloadBlob } from '@/lib/api'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { Select } from '@/components/ui/Select'
 import { EmptyState, ErrorState, LoadingState, Skeleton } from '@/components/ui/States'
 import { Alert } from '@/components/ui/Alert'
 import { LoadMore } from '@/components/ui/Pagination'
@@ -277,37 +278,41 @@ export default function CallsPage() {
               className={`${controlCls} w-full pl-10 pr-3 placeholder:text-ds-ink-3 [&::-webkit-search-cancel-button]:hidden`}
             />
           </div>
-          <div className="relative min-w-[140px] flex-1 sm:min-w-[165px] sm:flex-none">
-            <select value={directionFilter} onChange={(e) => setDirectionFilter(e.target.value as DirectionTab)} aria-label="Filter by call type" className={`${controlCls} w-full cursor-pointer appearance-none pl-3.5 pr-9 font-medium`}>
-              <option value="all">All Types</option>
-              <option value="outbound">Outbound</option>
-              <option value="inbound">Inbound</option>
-            </select>
-            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-ink-2" />
-          </div>
-          <div className="relative min-w-[140px] flex-1 sm:min-w-[165px] sm:flex-none">
-            <select
-              aria-label="Filter by status"
-              value={filterStatus || 'All Statuses'}
-              onChange={(e) => setFilterStatus(e.target.value === 'All Statuses' ? null : e.target.value)}
-              className={`${controlCls} w-full cursor-pointer appearance-none pl-3.5 pr-9 font-medium`}
-            >
-              <option value="All Statuses">All Status</option>
-              <option value="Qualified">Qualified (Hot)</option>
-              <option value="Interested">Interested (Warm)</option>
-              <option value="Not Interested">Not Interested (Cold)</option>
-              <option value="Completed">Completed</option>
-            </select>
-            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-ink-2" />
-          </div>
+          <Select
+            value={directionFilter}
+            onChange={(e) => setDirectionFilter(e.target.value as DirectionTab)}
+            aria-label="Filter by call type"
+            wrapperClassName="min-w-[140px] flex-1 sm:min-w-[165px] sm:flex-none"
+            className="h-10 rounded-lg text-[15px] font-medium"
+          >
+            <option value="all">All Types</option>
+            <option value="outbound">Outbound</option>
+            <option value="inbound">Inbound</option>
+          </Select>
+          <Select
+            aria-label="Filter by status"
+            value={filterStatus || 'All Statuses'}
+            onChange={(e) => setFilterStatus(e.target.value === 'All Statuses' ? null : e.target.value)}
+            wrapperClassName="min-w-[140px] flex-1 sm:min-w-[165px] sm:flex-none"
+            className="h-10 rounded-lg text-[15px] font-medium"
+          >
+            <option value="All Statuses">All Status</option>
+            <option value="Qualified">Qualified (Hot)</option>
+            <option value="Interested">Interested (Warm)</option>
+            <option value="Not Interested">Not Interested (Cold)</option>
+            <option value="Completed">Completed</option>
+          </Select>
           {languageOptions.length > 0 && (
-            <div className="relative min-w-[140px] flex-1 sm:min-w-[165px] sm:flex-none">
-              <select value={languageFilter} onChange={(e) => setLanguageFilter(e.target.value)} aria-label="Filter by language" className={`${controlCls} w-full cursor-pointer appearance-none pl-3.5 pr-9 font-medium`}>
-                <option value="all">All Languages</option>
-                {languageOptions.map((l) => <option key={l} value={l}>{l}</option>)}
-              </select>
-              <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-ink-2" />
-            </div>
+            <Select
+              value={languageFilter}
+              onChange={(e) => setLanguageFilter(e.target.value)}
+              aria-label="Filter by language"
+              wrapperClassName="min-w-[140px] flex-1 sm:min-w-[165px] sm:flex-none"
+              className="h-10 rounded-lg text-[15px] font-medium"
+            >
+              <option value="all">All Languages</option>
+              {languageOptions.map((l) => <option key={l} value={l}>{l}</option>)}
+            </Select>
           )}
           {selectedCalls.length > 0 && (
             <div className="flex items-center gap-2 rounded-lg border border-ds-line bg-ds-surface px-3 py-1 sm:ml-auto">

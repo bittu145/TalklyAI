@@ -281,7 +281,7 @@ function NotificationBell() {
   const handleOpenNotification = async (n: any) => {
     try {
       await fetchApi(`/api/v1/notifications/${n.id}/read`, { method: 'POST' });
-    } catch {}
+    } catch { }
     setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
     setUnreadCount((c) => Math.max(0, c - (n.read ? 0 : 1)));
     setOpen(false);
@@ -293,7 +293,7 @@ function NotificationBell() {
       await fetchApi('/api/v1/notifications/read-all', { method: 'POST' });
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
       setUnreadCount(0);
-    } catch {}
+    } catch { }
   };
 
   return (
@@ -544,10 +544,48 @@ function Sidebar({
         aria-label="Primary"
       >
         <div className={cx('flex h-14 shrink-0 items-center justify-between border-b border-ds-line px-4', collapsed && 'lg:justify-center lg:px-0')}>
-          <Link href={user?.role === 'super_admin' ? '/admin' : '/dashboard'} className="flex items-center gap-2.5" aria-label="TalklyAI home">
+          <Link
+            href={user?.role === 'super_admin' ? '/admin' : '/dashboard'}
+            className={cx('flex items-center gap-2.5', collapsed && 'lg:hidden')}
+            aria-label="TalklyAI home"
+          >
             <LogoMark className="h-7 w-7 shrink-0" />
-            <span translate="no" className={cx('font-display text-[1.1875rem] font-semibold tracking-[-0.03em] text-ds-ink', collapsed && 'lg:hidden')}>TalklyAI</span>
+            <span translate="no" className="font-display text-[1.1875rem] font-semibold tracking-[-0.03em] text-ds-ink">TalklyAI</span>
           </Link>
+
+          {/* Desktop sidebar toggle (expanded: right edge of header; collapsed: replaces logo on hover) */}
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label="Toggle sidebar"
+            aria-pressed={collapsed}
+            className={cx(
+              'group relative hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ds-ink-2 transition-colors hover:bg-ds-surface hover:text-ds-ink lg:flex',
+              collapsed && 'h-9 w-9',
+            )}
+          >
+            {collapsed ? (
+              <>
+                <span className="transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0">
+                  <LogoMark className="h-6 w-6 shrink-0" />
+                </span>
+                <PanelLeftOpen
+                  size={18}
+                  strokeWidth={1.75}
+                  className="absolute opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                />
+              </>
+            ) : (
+              <PanelLeftClose size={18} strokeWidth={1.75} />
+            )}
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute left-full top-1/2 z-50 ml-2.5 -translate-y-1/2 whitespace-nowrap rounded-md bg-ds-ink px-2.5 py-1 text-xs font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+            >
+              Toggle sidebar
+            </span>
+          </button>
+
           <button onClick={onClose} className="rounded-lg p-2 text-ds-ink-3 hover:bg-ds-surface lg:hidden" aria-label="Close navigation">
             <X size={17} />
           </button>
@@ -586,24 +624,6 @@ function Sidebar({
               </nav>
             </div>
           ))}
-        </div>
-
-        {/* Collapse control: desktop only, aligned with the navigation rows and sitting directly above the account menu */}
-        <div className="hidden shrink-0 px-3 pb-3 lg:block">
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            aria-label={collapsed ? 'Expand sidebar' : undefined}
-            aria-pressed={collapsed}
-            title={collapsed ? 'Expand sidebar' : undefined}
-            className={cx(
-              'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-base font-medium text-ds-ink-2 transition-colors hover:bg-ds-surface hover:text-ds-ink',
-              collapsed && 'justify-center px-0',
-            )}
-          >
-            {collapsed ? <PanelLeftOpen size={19} strokeWidth={1.75} className="shrink-0" /> : <PanelLeftClose size={19} strokeWidth={1.75} className="shrink-0" />}
-            {!collapsed && <span className="truncate">Collapse sidebar</span>}
-          </button>
         </div>
 
         <div className="shrink-0 border-t border-ds-line p-3">
@@ -676,7 +696,7 @@ export default function AppLayout({ children, title = 'Dashboard' }: { children:
   useEffect(() => {
     try {
       setCollapsed(localStorage.getItem(COLLAPSE_KEY) === '1');
-    } catch {}
+    } catch { }
     setIsMac(/Mac|iPhone|iPad/i.test(navigator.userAgent));
   }, []);
 
@@ -685,7 +705,7 @@ export default function AppLayout({ children, title = 'Dashboard' }: { children:
       const next = !c;
       try {
         localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0');
-      } catch {}
+      } catch { }
       return next;
     });
   };

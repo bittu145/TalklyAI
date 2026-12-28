@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { contact } from '@/lib/landing-content'
 import { submitDemoRequest, type DemoFormValues } from '@/lib/submitDemo'
+import { Select } from '@/components/ui/Select'
 
 const topics = ['Product demo', 'Getting started', 'Pricing', 'Collections', 'E-commerce COD']
 
@@ -195,11 +196,17 @@ function DemoForm() {
                 </Field>
               </div>
               <Field label="What would you like to discuss?" name="topic">
-                <select {...fieldProps('topic')}>
+                <Select
+                  id={fieldProps('topic').id}
+                  name={fieldProps('topic').name}
+                  value={fieldProps('topic').value}
+                  onChange={fieldProps('topic').onChange as any}
+                  className="min-h-[2.875rem] rounded-xl border-[#c6d1e3] text-base font-normal"
+                >
                   {topics.map((topic) => (
-                    <option key={topic}>{topic}</option>
+                    <option key={topic} value={topic}>{topic}</option>
                   ))}
-                </select>
+                </Select>
               </Field>
               <Field label="Tell us about your calls" name="message" optional>
                 <textarea {...fieldProps('message')} rows={4} placeholder="Who you call, how many calls a month, and which languages…" />

@@ -669,56 +669,52 @@ function LeadsContent() {
           </div>
 
           {campaignOptions.length > 0 && (
-            <div className="relative min-w-[140px] flex-1 sm:flex-none">
-              <select
-                aria-label="Filter by campaign"
-                value={campaignId || ''}
-                onChange={e => {
-                  const val = e.target.value
-                  if (val) {
-                    setCampaignId(val)
-                    router.push(`/leads?campaign_id=${val}`)
-                  } else {
-                    setCampaignId(null)
-                    router.push('/leads')
-                  }
-                }}
-                className={`${controlCls} w-full cursor-pointer appearance-none pl-3.5 pr-9 font-medium sm:w-auto`}
-              >
-                <option value="">All Campaigns</option>
-                {campaignId && !campaignOptions.includes(campaignId) && <option value={campaignId}>Selected campaign</option>}
-                {campaignOptions.map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-              <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-ink-2" />
-            </div>
-          )}
-
-          <div className="relative min-w-[140px] flex-1 sm:flex-none">
-            <select
-              aria-label="Filter by status"
-              value={filterStatus || ''}
+            <Select
+              aria-label="Filter by campaign"
+              value={campaignId || ''}
               onChange={e => {
                 const val = e.target.value
-                setFilterStatus(val || null)
-                // keep tab in sync
-                const matchedTab = (Object.entries(TAB_STATUS) as [TabKey, string | null][]).find(([, v]) => v?.toLowerCase() === val.toLowerCase())
-                setActiveTab(matchedTab ? matchedTab[0] : 'all')
+                if (val) {
+                  setCampaignId(val)
+                  router.push(`/leads?campaign_id=${val}`)
+                } else {
+                  setCampaignId(null)
+                  router.push('/leads')
+                }
               }}
-              className={`${controlCls} w-full cursor-pointer appearance-none pl-3.5 pr-9 font-medium sm:w-auto`}
+              wrapperClassName="min-w-[140px] flex-1 sm:min-w-[165px] sm:flex-none"
+              className="h-10 rounded-lg text-[15px] font-medium"
             >
-              <option value="">All Status</option>
-              <option value="New">New</option>
-              <option value="Interested">Interested</option>
-              <option value="Qualified">Qualified</option>
-              <option value="Follow Up">Follow Up</option>
-              <option value="Urgent">Urgent</option>
-              <option value="Converted">Converted</option>
-              <option value="Not Interested">Not Interested</option>
-            </select>
-            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-ink-2" />
-          </div>
+              <option value="">All Campaigns</option>
+              {campaignId && !campaignOptions.includes(campaignId) && <option value={campaignId}>Selected campaign</option>}
+              {campaignOptions.map(c => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </Select>
+          )}
+
+          <Select
+            aria-label="Filter by status"
+            value={filterStatus || ''}
+            onChange={e => {
+              const val = e.target.value
+              setFilterStatus(val || null)
+              // keep tab in sync
+              const matchedTab = (Object.entries(TAB_STATUS) as [TabKey, string | null][]).find(([, v]) => v?.toLowerCase() === val.toLowerCase())
+              setActiveTab(matchedTab ? matchedTab[0] : 'all')
+            }}
+            wrapperClassName="min-w-[140px] flex-1 sm:min-w-[155px] sm:flex-none"
+            className="h-10 rounded-lg text-[15px] font-medium"
+          >
+            <option value="">All Status</option>
+            <option value="New">New</option>
+            <option value="Interested">Interested</option>
+            <option value="Qualified">Qualified</option>
+            <option value="Follow Up">Follow Up</option>
+            <option value="Urgent">Urgent</option>
+            <option value="Converted">Converted</option>
+            <option value="Not Interested">Not Interested</option>
+          </Select>
 
           <div className="flex w-full items-center justify-end gap-2.5 sm:ml-auto sm:w-auto">
             {/* Filters: opens the date-range and sector filters this page already supports */}
@@ -749,12 +745,12 @@ function LeadsContent() {
                     <Segmented label="Date range" options={['Today', '7 Days', '30 Days', 'All Time'] as const} value={range as any} onChange={(v) => setRange(v)} />
                   </div>
                   <label htmlFor="lead-sector-filter" className="mt-4 block text-[15px] font-semibold text-ds-ink">Sector</label>
-                  <div className="relative mt-2">
-                    <select
+                  <div className="mt-2">
+                    <Select
                       id="lead-sector-filter"
                       value={industryFilter}
                       onChange={(e) => setIndustryFilter(e.target.value)}
-                      className={`${controlCls} w-full cursor-pointer appearance-none pl-3.5 pr-9`}
+                      className="h-10 rounded-lg text-[15px]"
                     >
                       <option value="all">All sectors ({leads.length})</option>
                       <option value="active">{INDUSTRY_CONFIGS[activeIndustry]?.shortLabel || 'Active Sector'} ({leads.filter(l => l.industry === activeIndustry).length})</option>
@@ -768,8 +764,7 @@ function LeadsContent() {
                           {formatIndustryLabel(customInd)} ({leads.filter(l => l.industry === customInd).length})
                         </option>
                       ))}
-                    </select>
-                    <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-ink-2" />
+                    </Select>
                   </div>
                   <div className="mt-4 flex justify-end">
                     <button

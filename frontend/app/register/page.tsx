@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthProvider';
 import { LogoMark } from '@/components/landing/Logo';
+import { Select } from '@/components/ui/Select';
 import { fetchApi } from '@/lib/api';
 
 export default function RegisterPage() {
@@ -115,17 +116,18 @@ export default function RegisterPage() {
 
             <div>
               <label className="text-xs font-semibold text-muted-foreground">Primary Industry / Use Case</label>
-              <select
+              <Select
                 value={industry}
                 onChange={(e) => setIndustry(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                wrapperClassName="mt-1"
+                className="h-[38px] text-sm font-normal"
               >
                 <option value="general_sales">B2B Sales & Services</option>
                 <option value="healthcare">Healthcare & Medical Clinics</option>
                 <option value="edtech">EdTech & Education</option>
                 <option value="bfsi">BFSI & Loans</option>
                 <option value="real_estate">Real Estate</option>
-              </select>
+              </Select>
             </div>
 
             <div>

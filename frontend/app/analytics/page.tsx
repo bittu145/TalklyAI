@@ -8,6 +8,7 @@ import { MiniChart } from '@/components/ui/MiniChart'
 import { InlineNote } from '@/components/ui/Panel'
 import { Alert } from '@/components/ui/Alert'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { Select } from '@/components/ui/Select'
 import { EmptyState, ErrorState, LoadingState, Skeleton } from '@/components/ui/States'
 import { DirectionChart, TemperatureChart } from '@/components/analytics/AnalyticsCharts'
 import { fetchApi } from '@/lib/api'
@@ -307,30 +308,35 @@ export default function AnalyticsPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3 xl:shrink-0 xl:justify-end">
           {isSuperAdmin && (
-            <div className="relative">
-              <select aria-label="Filter by vertical" value={industry} onChange={(e) => handleIndustryChange(e.target.value)} className={`${controlCls} w-full cursor-pointer appearance-none pl-3.5 pr-9 sm:w-52`}>
-                {!(INDUSTRY_CONFIGS as Record<string, unknown>)[industry] && industry && <option value={industry}>{config.shortLabel}</option>}
-                {(Object.keys(INDUSTRY_CONFIGS) as IndustryKey[]).map((key) => (
-                  <option key={key} value={key}>
-                    {INDUSTRY_CONFIGS[key].shortLabel}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-ink-2" />
-            </div>
-          )}
-          <div className="relative w-full sm:w-auto">
-            <Briefcase size={17} strokeWidth={1.75} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ds-ink-2" aria-hidden="true" />
-            <select aria-label="Filter by campaign" value={campaignId} onChange={(e) => setCampaignId(e.target.value)} className={`${controlCls} w-full cursor-pointer appearance-none pl-10 pr-9 sm:w-72`}>
-              <option value="">All {config.shortLabel} campaigns</option>
-              {visibleCampaigns.map((c: any) => (
-                <option key={c.campaign_id} value={c.campaign_id}>
-                  {c.name} {c.offering ? `(${c.offering})` : ''}
+            <Select
+              aria-label="Filter by vertical"
+              value={industry}
+              onChange={(e) => handleIndustryChange(e.target.value)}
+              className="h-11 rounded-xl text-[15px] font-medium sm:w-52"
+            >
+              {!(INDUSTRY_CONFIGS as Record<string, unknown>)[industry] && industry && <option value={industry}>{config.shortLabel}</option>}
+              {(Object.keys(INDUSTRY_CONFIGS) as IndustryKey[]).map((key) => (
+                <option key={key} value={key}>
+                  {INDUSTRY_CONFIGS[key].shortLabel}
                 </option>
               ))}
-            </select>
-            <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-ink-2" />
-          </div>
+            </Select>
+          )}
+          <Select
+            aria-label="Filter by campaign"
+            value={campaignId}
+            onChange={(e) => setCampaignId(e.target.value)}
+            leadIcon={<Briefcase size={16} strokeWidth={1.75} aria-hidden="true" />}
+            wrapperClassName="w-full sm:w-auto"
+            className="h-11 rounded-xl text-[15px] font-medium sm:w-72"
+          >
+            <option value="">All {config.shortLabel} campaigns</option>
+            {visibleCampaigns.map((c: any) => (
+              <option key={c.campaign_id} value={c.campaign_id}>
+                {c.name} {c.offering ? `(${c.offering})` : ''}
+              </option>
+            ))}
+          </Select>
           <div role="group" aria-label="Date range" className="inline-flex w-full rounded-xl border border-ds-line bg-ds-bg p-1 shadow-sm sm:w-auto">
             {RANGES.map((r) => {
               const active = range === r

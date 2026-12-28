@@ -6,6 +6,7 @@ import AppLayout from '@/components/layout/AppLayout'
 import { fetchApi, fetchBlob, downloadBlob } from '@/lib/api'
 import { Badge } from '@/components/ui/Badge'
 import { StatusBadge } from '@/components/ui/StatusBadge'
+import { Select } from '@/components/ui/Select'
 import { EmptyState, ErrorState, LoadingState, Skeleton } from '@/components/ui/States'
 import { Alert } from '@/components/ui/Alert'
 import { LoadMore } from '@/components/ui/Pagination'
@@ -208,13 +209,16 @@ export default function InboundCallsPage() {
     'inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ds-line bg-ds-bg text-ds-ink-2 shadow-sm transition-colors hover:border-ds-primary/40 hover:bg-blue-50 hover:text-ds-primary'
   const th = 'px-2.5 py-3.5 text-[13px] font-semibold tracking-wide text-ds-ink-2'
   const select = (label: string, value: string, onChange: (v: string) => void, children: React.ReactNode, lead?: React.ReactNode) => (
-    <div className="relative min-w-[140px] flex-1 sm:min-w-0 sm:flex-none">
-      {lead && <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ds-ink-2">{lead}</span>}
-      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className={`${controlCls} w-full cursor-pointer appearance-none ${lead ? 'pl-10' : 'pl-3.5'} pr-9 font-medium`}>
-        {children}
-      </select>
-      <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ds-ink-2" />
-    </div>
+    <Select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label={label}
+      leadIcon={lead}
+      wrapperClassName="min-w-[140px] flex-1 sm:min-w-[155px] sm:flex-none"
+      className="h-11 rounded-xl text-[15px] font-medium"
+    >
+      {children}
+    </Select>
   )
 
   const avatar = (call: any, known: boolean) => {
