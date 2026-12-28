@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../providers/AuthProvider';
+import { LogoMark } from '../landing/Logo';
 import RouteGuard from '../auth/RouteGuard';
 import { fetchApi } from '@/lib/api';
 import { parseApiDate } from '@/lib/format';
@@ -544,10 +545,8 @@ function Sidebar({
       >
         <div className={cx('flex h-14 shrink-0 items-center justify-between border-b border-ds-line px-4', collapsed && 'lg:justify-center lg:px-0')}>
           <Link href={user?.role === 'super_admin' ? '/admin' : '/dashboard'} className="flex items-center gap-2.5" aria-label="TalklyAI home">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ds-primary text-white">
-              <Bot size={18} strokeWidth={1.75} />
-            </span>
-            <span className={cx('text-[18px] font-semibold tracking-tight text-ds-ink', collapsed && 'lg:hidden')}>TalklyAI</span>
+            <LogoMark className="h-7 w-7 shrink-0" />
+            <span translate="no" className={cx('font-display text-[1.1875rem] font-semibold tracking-[-0.03em] text-ds-ink', collapsed && 'lg:hidden')}>TalklyAI</span>
           </Link>
           <button onClick={onClose} className="rounded-lg p-2 text-ds-ink-3 hover:bg-ds-surface lg:hidden" aria-label="Close navigation">
             <X size={17} />

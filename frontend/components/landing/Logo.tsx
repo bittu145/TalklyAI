@@ -1,5 +1,6 @@
 'use client'
 
+import '@fontsource-variable/sora'
 import Link from 'next/link'
 import { useId } from 'react'
 
@@ -11,18 +12,34 @@ const bars = [
   { x: 20, y: 9, h: 6 },
 ]
 
-export function LogoMark({ className = 'h-6 w-6' }: { className?: string }) {
+export function LogoMark({
+  className = 'h-6 w-6',
+  variant = 'color',
+}: {
+  className?: string
+  variant?: 'color' | 'white'
+}) {
   const id = useId()
   return (
     <svg viewBox="0 0 23 24" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" x2="1" y1="0" y2="0">
-          <stop stopColor="#2463EB" />
-          <stop offset="1" stopColor="#7955E8" />
-        </linearGradient>
-      </defs>
+      {variant === 'color' && (
+        <defs>
+          <linearGradient id={id} x1="0" x2="1" y1="0" y2="0">
+            <stop stopColor="#2463EB" />
+            <stop offset="1" stopColor="#7955E8" />
+          </linearGradient>
+        </defs>
+      )}
       {bars.map((bar) => (
-        <rect key={bar.x} x={bar.x} y={bar.y} width="3" height={bar.h} rx="1.5" fill={`url(#${id})`} />
+        <rect
+          key={bar.x}
+          x={bar.x}
+          y={bar.y}
+          width="3"
+          height={bar.h}
+          rx="1.5"
+          fill={variant === 'white' ? '#ffffff' : `url(#${id})`}
+        />
       ))}
     </svg>
   )

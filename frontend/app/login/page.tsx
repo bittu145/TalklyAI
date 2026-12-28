@@ -2,8 +2,10 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BarChart3, Bot, Loader2, Lock, Mail, Phone, ShieldCheck } from 'lucide-react';
+import { BarChart3, Loader2, Lock, Mail, Phone, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
 import { useAuth, normalizeRole } from '@/components/providers/AuthProvider';
+import { LogoMark } from '@/components/landing/Logo';
 import { fetchApi } from '@/lib/api';
 
 export default function LoginPage() {
@@ -52,12 +54,10 @@ export default function LoginPage() {
           className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-white/10 blur-3xl"
         />
 
-        <div className="relative flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
-            <Bot size={20} />
-          </div>
-          <span className="text-lg font-bold tracking-tight">TalklyAI</span>
-        </div>
+        <Link href="/" aria-label="TalklyAI home" className="relative inline-flex w-fit items-center gap-2.5">
+          <LogoMark variant="white" className="h-7 w-7 shrink-0" />
+          <span translate="no" className="font-display text-[1.25rem] font-semibold tracking-[-0.03em] text-white">TalklyAI</span>
+        </Link>
 
         <div className="relative max-w-md">
           <h2 className="text-3xl font-bold leading-tight tracking-tight">
@@ -96,9 +96,12 @@ export default function LoginPage() {
       <div className="flex w-full flex-col items-center justify-center p-6 lg:w-1/2 lg:p-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex flex-col items-center lg:items-start">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary lg:hidden">
-              <Bot size={24} />
-            </div>
+            <Link href="/" aria-label="TalklyAI home" className="mb-4 inline-flex items-center gap-2.5 rounded-md lg:hidden">
+              <LogoMark className="h-7 w-7 shrink-0" />
+              <span translate="no" className="font-display text-[1.375rem] font-semibold tracking-[-0.03em] text-ink">
+                TalklyAI
+              </span>
+            </Link>
             <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
             <p className="mt-1 text-sm text-muted-foreground">Sign in to your TalklyAI workspace</p>
           </div>

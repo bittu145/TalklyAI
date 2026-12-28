@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Bot, Loader2, CheckCircle2 } from 'lucide-react';
+import { Loader2, CheckCircle2 } from 'lucide-react';
+import { LogoMark } from '@/components/landing/Logo';
 import { fetchApi } from '@/lib/api';
 
 export default function RequestAccessPage() {
@@ -62,9 +63,12 @@ export default function RequestAccessPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 shadow-sm">
         <div className="mb-6 flex flex-col items-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Bot size={24} />
-          </div>
+          <Link href="/" aria-label="TalklyAI home" className="mb-4 inline-flex items-center gap-2.5 rounded-md">
+            <LogoMark className="h-7 w-7 shrink-0" />
+            <span translate="no" className="font-display text-[1.375rem] font-semibold tracking-[-0.03em] text-ink">
+              TalklyAI
+            </span>
+          </Link>
           <h1 className="text-2xl font-bold tracking-tight">Request access</h1>
           <p className="mt-1 text-center text-sm text-muted-foreground">
             Tell us about your company. An administrator will review and approve your account.

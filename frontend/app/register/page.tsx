@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Bot, Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/components/providers/AuthProvider';
+import { LogoMark } from '@/components/landing/Logo';
 import { fetchApi } from '@/lib/api';
 
 export default function RegisterPage() {
@@ -57,9 +58,12 @@ export default function RegisterPage() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 shadow-sm">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary mb-3">
-            <Bot size={24} />
-          </div>
+          <Link href="/" aria-label="TalklyAI home" className="mb-4 inline-flex items-center gap-2.5 rounded-md">
+            <LogoMark className="h-7 w-7 shrink-0" />
+            <span translate="no" className="font-display text-[1.375rem] font-semibold tracking-[-0.03em] text-ink">
+              TalklyAI
+            </span>
+          </Link>
           <h1 className="text-2xl font-bold tracking-tight">Create Workspace</h1>
           <p className="text-xs text-muted-foreground mt-1">Get started with 10 free AI voice calling minutes</p>
           
