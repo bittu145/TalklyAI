@@ -40,7 +40,9 @@ async def get_telephony_settings(current_user: dict = Depends(require_company_ac
         }
 
     base_url = os.environ.get("BASE_URL", "http://localhost:8000").rstrip("/")
-    inbound_webhook_url = f"{base_url}/api/v1/plivo/answer"
+    plivo_webhook_url = f"{base_url}/api/v1/plivo/answer"
+    vobiz_webhook_url = f"{base_url}/api/v1/vobiz/answer"
+    inbound_webhook_url = vobiz_webhook_url if (mode == "custom" and (provider or "").lower() == "vobiz") else plivo_webhook_url
 
     return {
         "status": "success",
@@ -49,6 +51,10 @@ async def get_telephony_settings(current_user: dict = Depends(require_company_ac
         "shared_number_label": DEFAULT_SHARED_LABEL,
         "connected_line": connected_line,
         "inbound_webhook_url": inbound_webhook_url,
+        "inbound_webhook_urls": {
+            "plivo": plivo_webhook_url,
+            "vobiz": vobiz_webhook_url,
+        },
         "inbound_routing": telephony.get("inbound_routing") or {
             "mode": "ai_agent",
             "fallback_number": ""
@@ -84,7 +90,7 @@ async def connect_telephony_line(payload: dict = Body(...), current_user: dict =
     if provider in ("twilio", "exotel"):
         raise HTTPException(
             status_code=501,
-            detail=f"{provider.title()} isn't supported for live calls yet - only Plivo is currently wired up for outbound dispatch. Connect a Plivo number instead, or use the Talkly shared number."
+            detail=f"{provider.title()} isn't supported for live calls yet - Plivo and Vobiz are currently wired up for outbound dispatch. Connect a Plivo or Vobiz number instead, or use the Talkly shared number."
         )
 
     # Verify provider-specific required fields
@@ -105,6 +111,22 @@ async def connect_telephony_line(payload: dict = Body(...), current_user: dict =
                 status_code=400,
                 detail=f"Plivo credential verification failed: {ver_res.get('error', 'Invalid Auth ID or Auth Token')}"
             )
+    elif provider == "vobiz":
+        if not account_sid or not auth_token:
+            detail = "Vobiz requires Auth ID and Auth Token"
+            print(f"[TELEPHONY CONNECT 400] provider=vobiz company_id={company_id} detail={detail}")
+            raise HTTPException(status_code=400, detail=detail)
+        from telephony.vobiz_provider import VobizProvider
+        vobiz_prov = VobizProvider(account_sid, auth_token)
+        ver_res = await vobiz_prov.verify_credentials()
+        if not ver_res.get("valid"):
+            detail = f"Vobiz credential verification failed: {ver_res.get('error', 'Invalid Auth ID or Auth Token')}"
+            print(f"[TELEPHONY CONNECT 400] provider=vobiz company_id={company_id} detail={detail}")
+            raise HTTPException(status_code=400, detail=detail)
+    else:
+        detail = f"Unsupported telephony provider: {provider}"
+        print(f"[TELEPHONY CONNECT 400] provider={provider} company_id={company_id} detail={detail}")
+        raise HTTPException(status_code=400, detail=detail)
 
     telephony_doc = {
         "mode": "custom",
@@ -145,9 +167,13 @@ async def connect_telephony_line(payload: dict = Body(...), current_user: dict =
         upsert=True
     )
 
+    base_url = os.environ.get("BASE_URL", "http://localhost:8000").rstrip("/")
+    inbound_webhook_url = f"{base_url}/api/v1/{provider}/answer" if provider in ("plivo", "vobiz") else f"{base_url}/api/v1/plivo/answer"
+
     return {
         "status": "success",
         "message": f"Successfully connected {provider.capitalize()} line {clean_num}",
+        "inbound_webhook_url": inbound_webhook_url,
         "line": {
             "provider": provider,
             "phone_number": clean_num,

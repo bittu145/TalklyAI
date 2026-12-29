@@ -39,9 +39,17 @@ from services.bakbak_tts import BakbakTTSSession
 from services.sarvam_tts import SarvamTTSSession
 from services.sarvam_stt import SarvamSTTSession
 from services.openai_chat import stream_openai_reply
-from routes.plivo_routes import safe_print, finalize_plivo_call, HALLUCINATION_PHRASES, is_degenerate_transcript
+from routes.plivo_routes import (
+    safe_print,
+    finalize_plivo_call,
+    HALLUCINATION_PHRASES,
+    is_degenerate_transcript,
+    build_stream_play_audio,
+    build_stream_clear_audio,
+)
 from services.hindi_normalizer import is_hindi_or_hinglish
 from telephony.plivo_provider import PlivoProvider
+from telephony.vobiz_provider import VobizProvider
 
 # Same proven keyword list and dynamic delay formula as plivo_routes.py's
 # trigger_auto_hangup (roughly 11 chars/sec of speech + 3.5s buffer,
@@ -339,7 +347,16 @@ def clean_tts_text(text: str, customer_name: str = "", is_subsequent: bool = Fal
     return cleaned
 
 
-async def _speak_and_forward(websocket: WebSocket, tts_session: Any, text: str, customer_name: str = "", is_subsequent: bool = False, language: str = "Hindi") -> float:
+async def _speak_and_forward(
+    websocket: WebSocket,
+    tts_session: Any,
+    text: str,
+    customer_name: str = "",
+    is_subsequent: bool = False,
+    language: str = "Hindi",
+    stream_id: Optional[str] = None,
+    provider: str = "plivo",
+) -> float:
     """Synthesizes text via Sarvam/Bakbak and forwards every resulting chunk to
     Plivo as a playAudio event.
     
@@ -370,21 +387,14 @@ async def _speak_and_forward(websocket: WebSocket, tts_session: Any, text: str, 
                 total_audio_sec += len(raw_bytes) / 8000.0
             except Exception:
                 pass
-            play_msg = {
-                "event": "playAudio",
-                "media": {
-                    "contentType": "audio/x-mulaw",
-                    "sampleRate": 8000,
-                    "payload": audio_b64
-                }
-            }
+            play_msg = build_stream_play_audio(audio_b64, stream_id=stream_id, provider=provider)
             await websocket.send_text(json.dumps(play_msg))
     except Exception as e:
         safe_print(f"[DECOUPLED TTS ERROR]: {e}")
     return total_audio_sec
 
 
-async def run_decoupled_pipeline(websocket: WebSocket, call_id: str, company_id: str, db, ctx: dict) -> None:
+async def run_decoupled_pipeline(websocket: WebSocket, call_id: str, company_id: str, db, ctx: dict, provider: str = "plivo") -> None:
     """ctx is resolve_call_voice_context()'s return dict - the caller
     resolves it once, same as the OpenAI path does, so this function doesn't
     duplicate that DB-heavy lookup."""
@@ -584,15 +594,16 @@ async def run_decoupled_pipeline(websocket: WebSocket, call_id: str, company_id:
             except Exception as e:
                 safe_print(f"[DECOUPLED PREWARM NOTICE]: Prewarm wait ended: {e}")
 
-        # Ensure Plivo media stream handshake is complete ("start" event received)
-        # before dispatching audio into the track so Plivo's media server doesn't drop the audio.
+        # Ensure media stream handshake is complete ("start" event received)
+        # before dispatching audio into the track so the carrier doesn't drop audio.
+        st_id: Optional[str] = None
         try:
             raw_init = await asyncio.wait_for(websocket.receive_text(), timeout=1.5)
             init_data = json.loads(raw_init)
             init_evt = init_data.get("event")
             if init_evt == "start":
                 st_id = init_data.get("start", {}).get("streamId") or init_data.get("streamId")
-                safe_print(f"[DECOUPLED]: Plivo media stream ready (streamId={st_id}) for call_id={call_id}")
+                safe_print(f"[DECOUPLED]: {provider.capitalize()} media stream ready (streamId={st_id}) for call_id={call_id}")
             elif init_evt == "media":
                 p = (init_data.get("media") or {}).get("payload") or init_data.get("payload")
                 if p:
@@ -611,35 +622,14 @@ async def run_decoupled_pipeline(websocket: WebSocket, call_id: str, company_id:
                     if len(raw_audio) > chunk_sz:
                         for offset in range(0, len(raw_audio), chunk_sz):
                             sub_b64 = base64.b64encode(raw_audio[offset:offset + chunk_sz]).decode("ascii")
-                            play_msg = {
-                                "event": "playAudio",
-                                "media": {
-                                    "contentType": "audio/x-mulaw",
-                                    "sampleRate": 8000,
-                                    "payload": sub_b64
-                                }
-                            }
+                            play_msg = build_stream_play_audio(sub_b64, stream_id=st_id, provider=provider)
                             await websocket.send_text(json.dumps(play_msg))
                             await asyncio.sleep(0.01)
                     else:
-                        play_msg = {
-                            "event": "playAudio",
-                            "media": {
-                                "contentType": "audio/x-mulaw",
-                                "sampleRate": 8000,
-                                "payload": audio_b64
-                            }
-                        }
+                        play_msg = build_stream_play_audio(audio_b64, stream_id=st_id, provider=provider)
                         await websocket.send_text(json.dumps(play_msg))
                 except Exception:
-                    play_msg = {
-                        "event": "playAudio",
-                        "media": {
-                            "contentType": "audio/x-mulaw",
-                            "sampleRate": 8000,
-                            "payload": audio_b64
-                        }
-                    }
+                    play_msg = build_stream_play_audio(audio_b64, stream_id=st_id, provider=provider)
                     await websocket.send_text(json.dumps(play_msg))
             safe_print(
                 f"[DECOUPLED LATENCY]: Instant welcome audio sent {((time.time() - t_play_start)*1000):.1f}ms after stream start! "
@@ -650,13 +640,13 @@ async def run_decoupled_pipeline(websocket: WebSocket, call_id: str, company_id:
             safe_print(f"[DECOUPLED]: No prewarm found for call_id={call_id}, synthesizing on-the-fly...")
             sentences = [s.strip() for s in re.split(r'(?<=[।?!.])\s+', welcome_text) if s.strip()]
             if len(sentences) > 1:
-                dur1 = await _speak_and_forward(websocket, tts_session, sentences[0], customer_name, is_subsequent=False, language=call_lang)
+                dur1 = await _speak_and_forward(websocket, tts_session, sentences[0], customer_name, is_subsequent=False, language=call_lang, stream_id=st_id, provider=provider)
                 welcome_duration += dur1
                 for rem in sentences[1:]:
-                    dur_rem = await _speak_and_forward(websocket, tts_session, rem, customer_name, is_subsequent=False, language=call_lang)
+                    dur_rem = await _speak_and_forward(websocket, tts_session, rem, customer_name, is_subsequent=False, language=call_lang, stream_id=st_id, provider=provider)
                     welcome_duration += dur_rem
             else:
-                welcome_duration = await _speak_and_forward(websocket, tts_session, welcome_text, customer_name, is_subsequent=False, language=call_lang)
+                welcome_duration = await _speak_and_forward(websocket, tts_session, welcome_text, customer_name, is_subsequent=False, language=call_lang, stream_id=st_id, provider=provider)
 
         if welcome_text:
             # Add a 0.5s network buffer to ensure Plivo carrier has finished playing out the audio
@@ -705,27 +695,48 @@ async def run_decoupled_pipeline(websocket: WebSocket, call_id: str, company_id:
                 # Short 0.2s pause for carrier buffer flush
                 await asyncio.sleep(0.2)
 
-                safe_print(f"[DECOUPLED AUTO HANGUP]: Terminating Plivo call now for call_id={call_id}...")
+                safe_print(f"[DECOUPLED AUTO HANGUP]: Terminating {provider} call now for call_id={call_id}...")
                 cdoc = await db.calls.find_one({"call_id": call_id}) if call_id else None
-                call_uuid = (cdoc.get("plivo_call_uuid") or cdoc.get("plivo_request_uuid")) if cdoc else None
-                if not call_uuid:
-                    try:
-                        from routes.plivo_routes import PLIVO_CALL_CACHE
-                        call_uuid = (PLIVO_CALL_CACHE.get(call_id) or {}).get("call_uuid")
-                    except Exception:
-                        pass
-                if not call_uuid:
-                    call_uuid = ctx.get("call_uuid")
-
+                call_provider = ((cdoc.get("provider") if cdoc else None) or provider or "plivo").lower()
                 company_telephony = company.get("telephony", {}) if company else {}
-                plivo_auth_id = company_telephony.get("account_sid") or os.environ.get("PLIVO_AUTH_ID")
-                plivo_auth_token = company_telephony.get("auth_token") or os.environ.get("PLIVO_AUTH_TOKEN")
-                if call_uuid and plivo_auth_id and plivo_auth_token:
-                    plivo_prov = PlivoProvider(plivo_auth_id, plivo_auth_token)
-                    hung_up = await plivo_prov.hangup_call(call_uuid)
-                    safe_print(f"[DECOUPLED AUTO HANGUP]: Plivo call {call_uuid} hangup REST API result: {hung_up}")
+
+                if call_provider == "vobiz":
+                    call_uuid = (cdoc.get("vobiz_call_uuid") or cdoc.get("vobiz_request_uuid")) if cdoc else None
+                    if not call_uuid:
+                        try:
+                            from routes.plivo_routes import PLIVO_CALL_CACHE
+                            call_uuid = (PLIVO_CALL_CACHE.get(call_id) or {}).get("call_uuid")
+                        except Exception:
+                            pass
+                    if not call_uuid:
+                        call_uuid = ctx.get("call_uuid")
+                    vobiz_auth_id = company_telephony.get("account_sid") or os.environ.get("VOBIZ_AUTH_ID")
+                    vobiz_auth_token = company_telephony.get("auth_token") or os.environ.get("VOBIZ_AUTH_TOKEN")
+                    if call_uuid and vobiz_auth_id and vobiz_auth_token:
+                        vobiz_prov = VobizProvider(vobiz_auth_id, vobiz_auth_token)
+                        hung_up = await vobiz_prov.hangup_call(call_uuid)
+                        safe_print(f"[DECOUPLED AUTO HANGUP]: Vobiz call {call_uuid} hangup REST API result: {hung_up}")
+                    else:
+                        safe_print(f"[DECOUPLED AUTO HANGUP WARNING]: Could not find call_uuid ({call_uuid}) or Vobiz credentials.")
                 else:
-                    safe_print(f"[DECOUPLED AUTO HANGUP WARNING]: Could not find call_uuid ({call_uuid}) or Plivo credentials.")
+                    call_uuid = (cdoc.get("plivo_call_uuid") or cdoc.get("plivo_request_uuid")) if cdoc else None
+                    if not call_uuid:
+                        try:
+                            from routes.plivo_routes import PLIVO_CALL_CACHE
+                            call_uuid = (PLIVO_CALL_CACHE.get(call_id) or {}).get("call_uuid")
+                        except Exception:
+                            pass
+                    if not call_uuid:
+                        call_uuid = ctx.get("call_uuid")
+
+                    plivo_auth_id = company_telephony.get("account_sid") or os.environ.get("PLIVO_AUTH_ID")
+                    plivo_auth_token = company_telephony.get("auth_token") or os.environ.get("PLIVO_AUTH_TOKEN")
+                    if call_uuid and plivo_auth_id and plivo_auth_token:
+                        plivo_prov = PlivoProvider(plivo_auth_id, plivo_auth_token)
+                        hung_up = await plivo_prov.hangup_call(call_uuid)
+                        safe_print(f"[DECOUPLED AUTO HANGUP]: Plivo call {call_uuid} hangup REST API result: {hung_up}")
+                    else:
+                        safe_print(f"[DECOUPLED AUTO HANGUP WARNING]: Could not find call_uuid ({call_uuid}) or Plivo credentials.")
 
                 try:
                     await websocket.close()
@@ -801,7 +812,7 @@ async def run_decoupled_pipeline(websocket: WebSocket, call_id: str, company_id:
                             f"({agent_speaking_until - now:.2f}s remaining). Clearing Plivo audio buffer immediately..."
                         )
                         try:
-                            await websocket.send_text(json.dumps({"event": "clearAudio"}))
+                            await websocket.send_text(json.dumps(build_stream_clear_audio(stream_id=st_id, provider=provider)))
                         except Exception as ce:
                             safe_print(f"[DECOUPLED BARGE-IN ERROR]: Failed to send clearAudio: {ce}")
                         agent_speaking_until = time.time()
@@ -856,7 +867,7 @@ async def run_decoupled_pipeline(websocket: WebSocket, call_id: str, company_id:
                                 safe_print(f"[DECOUPLED LATENCY]: OpenAI first clause ready in {first_sentence_ready_at - turn_start:.2f}s: '{first_sent_text}'")
                                 # Run TTS concurrently in background so OpenAI generation is not stalled
                                 first_audio_task = asyncio.create_task(
-                                    _speak_and_forward(websocket, tts_session, first_sent_text, customer_name, is_subsequent=True, language=call_lang)
+                                    _speak_and_forward(websocket, tts_session, first_sent_text, customer_name, is_subsequent=True, language=call_lang, stream_id=st_id, provider=provider)
                                 )
 
                     full_reply = full_reply.strip()
@@ -879,11 +890,11 @@ async def run_decoupled_pipeline(websocket: WebSocket, call_id: str, company_id:
                         safe_print(f"[DECOUPLED LATENCY]: TTS first-clause audio sent ({dur1:.2f}s), total latency={time.time() - turn_start:.2f}s")
                         remaining_text = full_reply[remainder_start:].strip()
                         if remaining_text:
-                            dur2 = await _speak_and_forward(websocket, tts_session, remaining_text, customer_name, is_subsequent=True, language=call_lang)
+                            dur2 = await _speak_and_forward(websocket, tts_session, remaining_text, customer_name, is_subsequent=True, language=call_lang, stream_id=st_id, provider=provider)
                             last_ai_dispatch_time = time.time()
                             agent_speaking_until = max(agent_speaking_until, time.time()) + dur2 + 0.1
                     else:
-                        dur3 = await _speak_and_forward(websocket, tts_session, clean_full_reply, customer_name, is_subsequent=True, language=call_lang)
+                        dur3 = await _speak_and_forward(websocket, tts_session, clean_full_reply, customer_name, is_subsequent=True, language=call_lang, stream_id=st_id, provider=provider)
                         last_ai_dispatch_time = time.time()
                         agent_speaking_until = max(agent_speaking_until, time.time()) + dur3 + 0.1
 
@@ -908,7 +919,10 @@ async def run_decoupled_pipeline(websocket: WebSocket, call_id: str, company_id:
                     raw_msg = await websocket.receive_text()
                     data = json.loads(raw_msg)
                     event_type = data.get("event")
-                    if event_type == "media":
+                    if event_type == "start" and not st_id:
+                        st_id = data.get("start", {}).get("streamId") or data.get("streamId")
+                        safe_print(f"[DECOUPLED]: Late stream start captured (streamId={st_id}) for call_id={call_id}")
+                    elif event_type == "media":
                         media_count += 1
                         if media_count == 1:
                             safe_print(f"[DECOUPLED]: First media packet received from Plivo for call_id={call_id}")
@@ -984,7 +998,7 @@ async def run_decoupled_pipeline(websocket: WebSocket, call_id: str, company_id:
                     if len(transcript_parts) == 1 and not hangup_triggered:
                         transcript_parts.append(f"AI: {prompt_line}")
                         messages.append({"role": "assistant", "content": prompt_line})
-                        dur = await _speak_and_forward(websocket, tts_session, prompt_line, cname, is_subsequent=True, language=call_lang)
+                        dur = await _speak_and_forward(websocket, tts_session, prompt_line, cname, is_subsequent=True, language=call_lang, stream_id=st_id, provider=provider)
                         last_ai_dispatch_time = time.time()
                         agent_speaking_until = max(agent_speaking_until, time.time()) + dur + 0.3
                         await db.calls.update_one({"call_id": call_id}, {"$set": {"transcript": "\n".join(transcript_parts)}})

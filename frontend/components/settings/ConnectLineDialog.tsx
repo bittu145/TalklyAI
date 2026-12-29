@@ -1,6 +1,7 @@
 'use client'
 
 import { Check, Loader2 } from 'lucide-react'
+import { Alert } from '@/components/ui/Alert'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Field'
 import { buttonClass } from '@/components/ui/button'
@@ -27,6 +28,7 @@ export function ConnectLineDialog(props: {
   setInboundMode: (v: InboundMode) => void
   fallbackNumber: string
   setFallbackNumber: (v: string) => void
+  error?: string | null
 }) {
   const { providerId, providerName } = props
   const modes: { value: InboundMode; title: string; body: string }[] = [
@@ -59,12 +61,12 @@ export function ConnectLineDialog(props: {
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={providerId === 'plivo' ? 'Auth ID' : 'Account SID'} required>
+          <Field label={providerId === 'plivo' || providerId === 'vobiz' ? 'Auth ID' : 'Account SID'} required>
             <Input
               className="font-mono"
               value={props.accountSid}
               onChange={(e) => props.setAccountSid(e.target.value)}
-              placeholder={providerId === 'twilio' ? 'ACxxxxxxxxxxxxxxxx' : 'Account identifier'}
+              placeholder={providerId === 'twilio' ? 'ACxxxxxxxxxxxxxxxx' : providerId === 'vobiz' ? 'MA_xxxxxxxxxxxxxxxx' : 'Account identifier'}
             />
           </Field>
           <Field label={providerId === 'exotel' ? 'API token' : 'Auth token'} required>
@@ -105,6 +107,11 @@ export function ConnectLineDialog(props: {
             )
           })}
         </fieldset>
+        {props.error && (
+          <Alert tone="error" urgent title="Could not connect line">
+            {props.error}
+          </Alert>
+        )}
       </form>
     </Dialog>
   )

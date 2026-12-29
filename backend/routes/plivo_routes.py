@@ -30,6 +30,7 @@ import websockets
 import mongodb
 from auth import require_company_access
 from telephony.plivo_provider import PlivoProvider
+from telephony.vobiz_provider import VobizProvider
 from process_audio import analyze_transcript_text
 from services.crm_service import crm_service
 from services.billing_service import billing_service
@@ -149,6 +150,29 @@ def merge_customer_transcript(transcript_parts: list, text: str) -> bool:
 SILENCE_RMS_THRESHOLD = 150
 
 
+def build_stream_play_audio(payload_b64: str, stream_id: str = None, provider: str = "plivo") -> dict:
+    """Build a WebSocket playAudio message compatible with Plivo or Vobiz."""
+    msg = {
+        "event": "playAudio",
+        "media": {
+            "contentType": "audio/x-mulaw",
+            "sampleRate": 8000,
+            "payload": payload_b64,
+        },
+    }
+    if provider == "vobiz" and stream_id:
+        msg["streamId"] = stream_id
+    return msg
+
+
+def build_stream_clear_audio(stream_id: str = None, provider: str = "plivo") -> dict:
+    """Build a WebSocket clearAudio message compatible with Plivo or Vobiz."""
+    msg = {"event": "clearAudio"}
+    if provider == "vobiz" and stream_id:
+        msg["streamId"] = stream_id
+    return msg
+
+
 async def finalize_plivo_call(
     call_id: str,
     company_id: str = None,
@@ -229,9 +253,10 @@ async def finalize_plivo_call(
     if duration is not None and cid:
         try:
             direction = call_doc.get("direction", "outbound")
-            await billing_service.process_call_billing(db, call_id, cid, direction, float(duration), provider="plivo")
+            billing_provider = call_doc.get("provider") or "plivo"
+            await billing_service.process_call_billing(db, call_id, cid, direction, float(duration), provider=billing_provider)
         except Exception as e:
-            logger.error(f"Billing failed for Plivo call {call_id}: {e}")
+            logger.error(f"Billing failed for {call_doc.get('provider') or 'plivo'} call {call_id}: {e}")
 
     full_transcript = None
     if transcript_parts:
@@ -1546,15 +1571,20 @@ async def plivo_answer_call(request: Request, call_id: str = Query(None), compan
 
 
 @plivo_router.websocket("/stream")
-async def plivo_realtime_audio_stream(websocket: WebSocket, call_id: str = Query(None), company_id: str = Query(None)):
+async def plivo_realtime_audio_stream(
+    websocket: WebSocket,
+    call_id: str = Query(None),
+    company_id: str = Query(None),
+    provider: str = Query("plivo"),
+):
     """
-    High-performance bidirectional audio stream between Plivo and OpenAI Realtime API.
+    High-performance bidirectional audio stream between Plivo/Vobiz and OpenAI Realtime API.
     Provides sub-400ms latency, lifelike human voice, and instant barge-in interruption.
     """
     await websocket.accept()
     stream_connect_time = time.time()
     greeting_audio_logged = False
-    logger.info(f"Plivo Media Stream connected for call_id={call_id}")
+    logger.info(f"{provider.capitalize()} Media Stream connected for call_id={call_id}")
     db = mongodb.get_db()
 
     # /stream typically arrives well before the prewarm (OpenAI connect +
@@ -1592,7 +1622,7 @@ async def plivo_realtime_audio_stream(websocket: WebSocket, call_id: str = Query
         if _engine_check_ctx.get("conversation_engine") == "decoupled":
             OPENAI_PREWARM_CACHE.pop(call_id, None)  # discard any OpenAI prewarm - not used on this path
             from routes.plivo_decoupled import run_decoupled_pipeline
-            await run_decoupled_pipeline(websocket, call_id, company_id, db, _engine_check_ctx)
+            await run_decoupled_pipeline(websocket, call_id, company_id, db, _engine_check_ctx, provider=provider)
             return
 
     # Reuse a pre-warmed OpenAI Realtime session if /answer already started one
@@ -1703,14 +1733,7 @@ async def plivo_realtime_audio_stream(websocket: WebSocket, call_id: str = Query
                             turn_lat_ms = int((time.time() - last_speech_stopped_time) * 1000)
                             safe_print(f"[LATENCY METRIC][SARVAM]: First audio chunk arrived in {turn_lat_ms}ms!")
                             last_speech_stopped_time = None
-                        play_msg = {
-                            "event": "playAudio",
-                            "media": {
-                                "contentType": "audio/x-mulaw",
-                                "sampleRate": 8000,
-                                "payload": audio_b64
-                            }
-                        }
+                        play_msg = build_stream_play_audio(audio_b64, stream_id=stream_id, provider=provider)
                         await websocket.send_text(json.dumps(play_msg))
                 except Exception as tts_e:
                     safe_print(f"[SARVAM TTS ERROR]: {tts_e}")
@@ -1758,14 +1781,24 @@ async def plivo_realtime_audio_stream(websocket: WebSocket, call_id: str = Query
 
         try:
             cdoc = await db.calls.find_one({"call_id": call_id}) if call_id else None
-            call_uuid = (cdoc.get("plivo_call_uuid") or cdoc.get("plivo_request_uuid")) if cdoc else None
+            call_provider = ((cdoc.get("provider") if cdoc else None) or provider or "plivo").lower()
             company_telephony = company.get("telephony", {}) if company else {}
-            plivo_auth_id = company_telephony.get("account_sid") or os.environ.get("PLIVO_AUTH_ID")
-            plivo_auth_token = company_telephony.get("auth_token") or os.environ.get("PLIVO_AUTH_TOKEN")
-            if call_uuid and plivo_auth_id and plivo_auth_token:
-                plivo_prov = PlivoProvider(plivo_auth_id, plivo_auth_token)
-                await plivo_prov.hangup_call(call_uuid)
-                safe_print(f"[AUTO HANGUP]: Plivo call {call_uuid} hung up successfully via REST API.")
+            if call_provider == "vobiz":
+                call_uuid = (cdoc.get("vobiz_call_uuid") or cdoc.get("vobiz_request_uuid")) if cdoc else None
+                vobiz_auth_id = company_telephony.get("account_sid") or os.environ.get("VOBIZ_AUTH_ID")
+                vobiz_auth_token = company_telephony.get("auth_token") or os.environ.get("VOBIZ_AUTH_TOKEN")
+                if call_uuid and vobiz_auth_id and vobiz_auth_token:
+                    vobiz_prov = VobizProvider(vobiz_auth_id, vobiz_auth_token)
+                    await vobiz_prov.hangup_call(call_uuid)
+                    safe_print(f"[AUTO HANGUP]: Vobiz call {call_uuid} hung up successfully via REST API.")
+            else:
+                call_uuid = (cdoc.get("plivo_call_uuid") or cdoc.get("plivo_request_uuid")) if cdoc else None
+                plivo_auth_id = company_telephony.get("account_sid") or os.environ.get("PLIVO_AUTH_ID")
+                plivo_auth_token = company_telephony.get("auth_token") or os.environ.get("PLIVO_AUTH_TOKEN")
+                if call_uuid and plivo_auth_id and plivo_auth_token:
+                    plivo_prov = PlivoProvider(plivo_auth_id, plivo_auth_token)
+                    await plivo_prov.hangup_call(call_uuid)
+                    safe_print(f"[AUTO HANGUP]: Plivo call {call_uuid} hung up successfully via REST API.")
             await websocket.close()
         except Exception as hg_e:
             safe_print(f"[AUTO HANGUP ERROR]: {hg_e}")
@@ -1819,6 +1852,18 @@ async def plivo_realtime_audio_stream(websocket: WebSocket, call_id: str = Query
         # 150ms still covers a literal connector click/pop without eating a
         # real word.
         pickup_click_shield_until = time.time() + 0.15
+
+        # For Vobiz, playAudio requires streamId, so capture the initial `start`
+        # event before sending the opening greeting.
+        if provider == "vobiz" and not stream_id:
+            try:
+                raw_init = await asyncio.wait_for(websocket.receive_text(), timeout=1.5)
+                init_data = json.loads(raw_init)
+                if init_data.get("event") == "start":
+                    stream_id = init_data.get("start", {}).get("streamId") or init_data.get("streamId")
+                    logger.info(f"Vobiz Stream started: streamId={stream_id}")
+            except Exception as init_err:
+                logger.info(f"Vobiz initial start wait: {init_err}")
 
         # Trigger immediate opening greeting verbatim with strict roleplay boundaries
         # Confirmed live across Indian languages: a bare 'Speak the following verbatim' prompt
@@ -1922,14 +1967,7 @@ async def plivo_realtime_audio_stream(websocket: WebSocket, call_id: str = Query
                                 safe_print(f"[LATENCY METRIC]: First audio chunk arrived in {turn_lat_ms}ms!")
                                 last_speech_stopped_time = None
 
-                            play_msg = {
-                                "event": "playAudio",
-                                "media": {
-                                    "contentType": "audio/x-mulaw",
-                                    "sampleRate": 8000,
-                                    "payload": delta
-                                }
-                            }
+                            play_msg = build_stream_play_audio(delta, stream_id=stream_id, provider=provider)
                             await websocket.send_text(json.dumps(play_msg))
 
                     elif etype == "response.output_text.delta" and sarvam_mode_active:
@@ -2052,8 +2090,8 @@ async def plivo_realtime_audio_stream(websocket: WebSocket, call_id: str = Query
                             # - let the current line finish, then listen normally.
                             safe_print("[BARGE-IN SUPPRESSED]: Customer spoke while agent was still mid-line - ignoring, letting the current line finish.")
                             continue
-                        safe_print("[VAD]: Customer started speaking! Clearing audio buffer on Plivo...")
-                        await websocket.send_text(json.dumps({"event": "clearAudio"}))
+                        safe_print(f"[VAD]: Customer started speaking! Clearing audio buffer on {provider.capitalize()}...")
+                        await websocket.send_text(json.dumps(build_stream_clear_audio(stream_id=stream_id, provider=provider)))
                         # Explicit cancel on every real barge-in (agent not already
                         # done speaking), instead of relying solely on the session's
                         # own interrupt_response setting to truncate it server-side.

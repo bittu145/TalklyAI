@@ -16,7 +16,7 @@ import { SettingsSection, FormFooter } from '@/components/settings/SettingsSecti
 import { SectionNav } from '@/components/settings/SectionNav'
 import { ConnectLineDialog } from '@/components/settings/ConnectLineDialog'
 
-type TelephonyProviderKey = 'twilio' | 'exotel' | 'plivo' | 'bolna'
+type TelephonyProviderKey = 'twilio' | 'exotel' | 'plivo' | 'vobiz' | 'bolna'
 
 interface ProviderMeta {
   id: TelephonyProviderKey
@@ -29,6 +29,7 @@ const PROVIDERS: ProviderMeta[] = [
   { id: 'twilio', name: 'Twilio', tagline: 'Global SMS & voice carrier', unsupported: true },
   { id: 'exotel', name: 'Exotel', tagline: 'Virtual telecom carrier for India', unsupported: true },
   { id: 'plivo', name: 'Plivo', tagline: 'Voice & SIP trunking' },
+  { id: 'vobiz', name: 'Vobiz', tagline: 'AI-native India & global voice carrier' },
   { id: 'bolna', name: 'Bolna Direct', tagline: 'Native SIP through the shared carrier' },
 ]
 
@@ -78,6 +79,7 @@ export default function SettingsPage() {
   const [selectedProvider, setSelectedProvider] = useState<TelephonyProviderKey>('plivo')
   const [inboundRouting, setInboundRouting] = useState({ mode: 'ai_agent', fallback_number: '' })
   const [inboundWebhookUrl, setInboundWebhookUrl] = useState('')
+  const [inboundWebhookUrls, setInboundWebhookUrls] = useState<Record<string, string>>({})
 
   // WhatsApp Automation State (Meta WhatsApp Cloud API)
   const [whatsappEnabled, setWhatsappEnabled] = useState(true)
@@ -101,6 +103,7 @@ export default function SettingsPage() {
   // Connect Line Modal State
   const [showConnectModal, setShowConnectModal] = useState(false)
   const [connectingLine, setConnectingLine] = useState(false)
+  const [connectLineError, setConnectLineError] = useState<string | null>(null)
   const [disconnectingLine, setDisconnectingLine] = useState(false)
   const [formPhone, setFormPhone] = useState('')
   const [formAccountSid, setFormAccountSid] = useState('')
@@ -158,6 +161,9 @@ export default function SettingsPage() {
           setConnectedLine(telRes.connected_line || null)
           if (telRes.inbound_webhook_url) {
             setInboundWebhookUrl(telRes.inbound_webhook_url)
+          }
+          if (telRes.inbound_webhook_urls) {
+            setInboundWebhookUrls(telRes.inbound_webhook_urls)
           }
           if (telRes.connected_line?.provider && PROVIDERS.some(p => p.id === telRes.connected_line.provider)) {
             setSelectedProvider(telRes.connected_line.provider as TelephonyProviderKey)
@@ -330,6 +336,7 @@ export default function SettingsPage() {
 
   const handleOpenConnectModal = (providerId?: TelephonyProviderKey) => {
     if (providerId) setSelectedProvider(providerId)
+    setConnectLineError(null)
     setFormPhone('')
     setFormAccountSid('')
     setFormAuthToken('')
@@ -341,6 +348,7 @@ export default function SettingsPage() {
 
   const handleConnectLine = async (e: React.FormEvent) => {
     e.preventDefault()
+    setConnectLineError(null)
     setConnectingLine(true)
     try {
       const res = await fetchApi('/api/v1/telephony/connect', {
@@ -360,12 +368,16 @@ export default function SettingsPage() {
         setConnectedLine(res.line)
         setTelephonyMode('custom')
         setInboundRouting({ mode: formInboundMode, fallback_number: formFallbackNumber })
+        if (res.inbound_webhook_url) {
+          setInboundWebhookUrl(res.inbound_webhook_url)
+          setInboundWebhookUrls((prev) => ({ ...prev, [selectedProvider]: res.inbound_webhook_url }))
+        }
         setShowConnectModal(false)
       } else {
         throw new Error(res?.message || 'Failed to connect line')
       }
     } catch (err: any) {
-      alert(err.message || 'Failed to connect phone line')
+      setConnectLineError(err.message || 'Failed to connect phone line')
     } finally {
       setConnectingLine(false)
     }
@@ -568,7 +580,7 @@ export default function SettingsPage() {
                 {/* Provider selection */}
                 <div>
                   <p className="text-[15px] font-medium text-ds-ink">Telecom provider</p>
-                  <div role="group" aria-label="Telecom provider" className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <div role="group" aria-label="Telecom provider" className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {PROVIDERS.map((p) => {
                       const isSelected = selectedProvider === p.id
                       const hasLine = connectedLine && connectedLine.provider === p.id
@@ -587,7 +599,7 @@ export default function SettingsPage() {
                             {p.unsupported ? <Badge variant="warning" className="px-3 py-1 text-[14px]">Coming soon</Badge> : hasLine ? <Badge variant="success" className="px-3 py-1 text-[14px]">1 line</Badge> : <Badge variant="neutral" className="px-3 py-1 text-[14px]">No lines</Badge>}
                           </span>
                           <span className="text-[14px] text-ds-ink-2">{p.tagline}</span>
-                          {p.unsupported && <span className="text-[14px] text-ds-warning-ink">Can’t place live calls yet. Plivo only.</span>}
+                          {p.unsupported && <span className="text-[14px] text-ds-warning-ink">Can’t place live calls yet. Plivo or Vobiz only.</span>}
                         </button>
                       )
                     })}
@@ -633,14 +645,14 @@ export default function SettingsPage() {
                           </button>
                         </div>
 
-                        {inboundWebhookUrl && selectedProvider === 'plivo' && (
+                        {(inboundWebhookUrls[selectedProvider] || inboundWebhookUrl) && (selectedProvider === 'plivo' || selectedProvider === 'vobiz') && (
                           <div className="space-y-2 rounded-lg border border-ds-line p-3.5 text-[14px]">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-medium text-ds-ink">Plivo inbound webhook (Answer URL)</span>
+                              <span className="font-medium text-ds-ink">{providerName} inbound webhook (Answer URL)</span>
                               <button
                                 type="button"
                                 onClick={() => {
-                                  navigator.clipboard.writeText(inboundWebhookUrl)
+                                  navigator.clipboard.writeText(inboundWebhookUrls[selectedProvider] || inboundWebhookUrl)
                                   alert('Copied Inbound Webhook URL to clipboard!')
                                 }}
                                 className="font-medium text-ds-primary hover:underline"
@@ -648,9 +660,9 @@ export default function SettingsPage() {
                                 Copy Answer URL
                               </button>
                             </div>
-                            <code className="block select-all break-all rounded-md border border-ds-line bg-ds-surface p-2 font-mono text-[13px] text-ds-ink-2">{inboundWebhookUrl}</code>
+                            <code className="block select-all break-all rounded-md border border-ds-line bg-ds-surface p-2 font-mono text-[13px] text-ds-ink-2">{inboundWebhookUrls[selectedProvider] || inboundWebhookUrl}</code>
                             <p className="text-ds-ink-2">
-                              In your Plivo console (Voice &gt; Applications), attach your number to an application with this URL as the <strong>Primary Answer URL</strong> (HTTP POST), so customers who call back reach your AI agent.
+                              In your {providerName} console (Voice &gt; Applications), attach your number to an application with this URL as the <strong>Primary Answer URL</strong> (HTTP POST), so customers who call back reach your AI agent.
                             </p>
                           </div>
                         )}
@@ -658,12 +670,12 @@ export default function SettingsPage() {
                     ) : providerMeta?.unsupported ? (
                       <div className="rounded-lg border border-dashed border-ds-warning/40 bg-ds-warning-soft/50 px-4 py-5 text-center text-[14px]">
                         <p className="font-medium text-ds-ink">{providerName} isn’t supported yet</p>
-                        <p className="mx-auto mt-1 max-w-md text-ds-ink-2">Only Plivo lines can be connected today. To use your company’s registered number as the caller ID, select Plivo above.</p>
+                        <p className="mx-auto mt-1 max-w-md text-ds-ink-2">Only Plivo and Vobiz lines can be connected today. To use your company’s registered number as the caller ID, select Plivo or Vobiz above.</p>
                       </div>
                     ) : selectedProvider === 'bolna' ? (
                       <div className="rounded-lg border border-dashed border-ds-line px-4 py-5 text-center text-[14px]">
                         <p className="font-medium text-ds-ink">Bolna Direct</p>
-                        <p className="mx-auto mt-1 max-w-md text-ds-ink-2">Bolna Direct works through Talkly’s shared carrier setup, so there are no lines to add here. To connect a dedicated company number, select Plivo.</p>
+                        <p className="mx-auto mt-1 max-w-md text-ds-ink-2">Bolna Direct works through Talkly’s shared carrier setup, so there are no lines to add here. To connect a dedicated company number, select Plivo or Vobiz.</p>
                       </div>
                     ) : (
                       <div className="rounded-lg border border-dashed border-ds-line px-4 py-5 text-center text-[14px] text-ds-ink-2">
@@ -846,6 +858,7 @@ export default function SettingsPage() {
         setInboundMode={setFormInboundMode}
         fallbackNumber={formFallbackNumber}
         setFallbackNumber={setFormFallbackNumber}
+        error={connectLineError}
       />
     </AppLayout>
   )

@@ -180,6 +180,8 @@ from routes.livekit_routes import livekit_router
 app.include_router(livekit_router)
 from routes.plivo_routes import plivo_router
 app.include_router(plivo_router, prefix="/api/v1/plivo", tags=["Plivo"])
+from routes.vobiz_routes import vobiz_router
+app.include_router(vobiz_router, prefix="/api/v1/vobiz", tags=["Vobiz"])
 
 from services.billing_service import billing_service
 @app.get("/")
@@ -1217,7 +1219,7 @@ async def trigger_bolna_call(payload: dict = Body(...), current_user: dict = Dep
         caller_id = company_telephony["phone_number"]
         telephony_provider = company_telephony.get("provider", "custom")
         # Note: Bolna agent e8ea6527 uses Plivo as its carrier. Only send from_phone_number if provider is Plivo
-        if telephony_provider.lower() == "plivo":
+        if telephony_provider.lower() in ("plivo", "vobiz"):
             bolna_payload["from_phone_number"] = caller_id
     else:
         shared_env = os.environ.get("TALKLY_SHARED_NUMBER", "").strip()
@@ -1410,6 +1412,78 @@ async def trigger_bolna_call(payload: dict = Body(...), current_user: dict = Dep
         }
         bolna_payload["user_data"]["welcome_message"] = welcome_text
 
+    # Direct Vobiz Dispatch: If company has a custom Vobiz line (or shared Vobiz fallback)
+    custom_provider = (company_telephony.get("provider", "") if company_telephony and company_telephony.get("mode") == "custom" else "").lower()
+    vobiz_auth_id = None
+    vobiz_auth_token = None
+    vobiz_from_number = None
+
+    if custom_provider == "vobiz":
+        vobiz_auth_id = company_telephony.get("account_sid")
+        vobiz_auth_token = company_telephony.get("auth_token")
+        vobiz_from_number = company_telephony.get("phone_number")
+    elif not custom_provider and os.environ.get("TALKLY_SHARED_PROVIDER", "").lower() == "vobiz":
+        vobiz_auth_id = os.environ.get("VOBIZ_AUTH_ID")
+        vobiz_auth_token = os.environ.get("VOBIZ_AUTH_TOKEN")
+        vobiz_from_number = os.environ.get("VOBIZ_PHONE_NUMBER") or os.environ.get("TALKLY_SHARED_NUMBER")
+
+    if custom_provider == "vobiz" and not (vobiz_auth_id and vobiz_auth_token and vobiz_from_number):
+        await db.calls.update_one({"call_id": lead_id}, {"$set": {"status": "Failed"}})
+        raise HTTPException(status_code=400, detail="Vobiz line is missing Auth ID, Auth Token, or phone number.")
+
+    if vobiz_auth_id and vobiz_auth_token and vobiz_from_number:
+        from telephony.vobiz_provider import VobizProvider
+        vobiz_prov = VobizProvider(vobiz_auth_id, vobiz_auth_token, default_from=vobiz_from_number)
+        try:
+            mode_tag = "Custom Line" if custom_provider == "vobiz" else "Talkly Shared Line"
+            print(f"Routing call directly via Vobiz API ({mode_tag}) from {vobiz_from_number} to {phone_number}")
+            vobiz_res = await vobiz_prov.trigger_outbound_call(
+                to_phone_number=phone_number,
+                lead_id=lead_id,
+                company_id=current_user["company_id"],
+                from_phone_number=vobiz_from_number,
+                base_url=current_base_url,
+            )
+            await db.calls.update_one(
+                {"call_id": lead_id},
+                {"$set": {
+                    "status": "Initiated",
+                    "provider": "vobiz",
+                    "caller_id": vobiz_from_number,
+                    "vobiz_request_uuid": vobiz_res.get("vobiz_request_uuid"),
+                }},
+            )
+
+            try:
+                company_engine = (company.get("conversation_engine") if company else None) or "decoupled"
+                if company_engine == "decoupled" and welcome_text:
+                    from routes.plivo_decoupled import prewarm_decoupled_greeting
+                    from services.bakbak_tts import bakbak_voice_for
+                    b_voice = bakbak_voice_for(None, text_hint=welcome_text)
+                    if b_voice:
+                        prewarm_decoupled_greeting(
+                            call_id=lead_id,
+                            company_id=current_user["company_id"],
+                            welcome_text=welcome_text,
+                            bakbak_voice_id=b_voice["voice_id"],
+                            bakbak_language=b_voice["language"],
+                            bakbak_model=b_voice.get("model", "m1"),
+                        )
+            except Exception as pw_err:
+                print(f"[PREWARM TRIGGER NOTICE]: {pw_err}")
+
+            return {
+                "status": "success",
+                "execution_id": vobiz_res.get("vobiz_request_uuid"),
+                "provider": "vobiz",
+                "caller_id": vobiz_from_number,
+                "message": f"Direct Vobiz call dispatched successfully from {vobiz_from_number} ({mode_tag})",
+            }
+        except Exception as e:
+            print(f"Direct Vobiz dispatch error: {e}")
+            await db.calls.update_one({"call_id": lead_id}, {"$set": {"status": "Failed"}})
+            raise HTTPException(status_code=500, detail=f"Vobiz Dispatch Error: {str(e)}")
+
     # Direct Plivo Dispatch: If company has a custom Plivo line OR uses Talkly's shared Plivo line
     plivo_auth_id = None
     plivo_auth_token = None
@@ -1419,7 +1493,7 @@ async def trigger_bolna_call(payload: dict = Body(...), current_user: dict = Dep
         plivo_auth_id = company_telephony.get("account_sid")
         plivo_auth_token = company_telephony.get("auth_token")
         plivo_from_number = company_telephony.get("phone_number")
-    elif not (company_telephony and company_telephony.get("mode") == "custom" and company_telephony.get("provider", "").lower() in ["twilio", "exotel"]):
+    elif not (company_telephony and company_telephony.get("mode") == "custom" and company_telephony.get("provider", "").lower() in ["twilio", "exotel", "vobiz"]):
         # Shared mode or default: use Talkly's shared Plivo line
         plivo_auth_id = os.environ.get("PLIVO_AUTH_ID")
         plivo_auth_token = os.environ.get("PLIVO_AUTH_TOKEN")
@@ -1625,7 +1699,7 @@ async def process_bulk_calls(contacts: list, campaign_language: str = "English",
         if company_telephony and company_telephony.get("mode") == "custom" and company_telephony.get("phone_number"):
             caller_id = company_telephony["phone_number"]
             telephony_provider = company_telephony.get("provider", "custom")
-            if telephony_provider.lower() == "plivo":
+            if telephony_provider.lower() in ("plivo", "vobiz"):
                 bolna_payload["from_phone_number"] = caller_id
         else:
             shared_env = os.environ.get("TALKLY_SHARED_NUMBER", "").strip()
@@ -1690,6 +1764,72 @@ async def process_bulk_calls(contacts: list, campaign_language: str = "English",
         
         print(f"DEBUG: Parsed name for {phone_str} is -> '{customer_name}'")
         
+        # Direct Vobiz Dispatch in Bulk - mirrors single-call /api/v1/calls/trigger
+        bulk_custom_provider = (company_telephony.get("provider", "") if company_telephony and company_telephony.get("mode") == "custom" else "").lower()
+        bulk_vobiz_auth_id = None
+        bulk_vobiz_auth_token = None
+        bulk_vobiz_from_number = None
+        if bulk_custom_provider == "vobiz":
+            bulk_vobiz_auth_id = company_telephony.get("account_sid")
+            bulk_vobiz_auth_token = company_telephony.get("auth_token")
+            bulk_vobiz_from_number = company_telephony.get("phone_number") or caller_id
+        elif not bulk_custom_provider and os.environ.get("TALKLY_SHARED_PROVIDER", "").lower() == "vobiz":
+            bulk_vobiz_auth_id = os.environ.get("VOBIZ_AUTH_ID")
+            bulk_vobiz_auth_token = os.environ.get("VOBIZ_AUTH_TOKEN")
+            bulk_vobiz_from_number = os.environ.get("VOBIZ_PHONE_NUMBER") or os.environ.get("TALKLY_SHARED_NUMBER")
+
+        if bulk_custom_provider == "vobiz" and not (bulk_vobiz_auth_id and bulk_vobiz_auth_token and bulk_vobiz_from_number):
+            print(f"Bulk Vobiz dispatch skipped for {phone_str}: missing Auth ID, Auth Token, or phone number")
+            await db.calls.update_one({"call_id": lead_id}, {"$set": {"status": "Failed"}})
+            await asyncio.sleep(0.5)
+            continue
+
+        if bulk_vobiz_auth_id and bulk_vobiz_auth_token and bulk_vobiz_from_number:
+            from telephony.vobiz_provider import VobizProvider
+            vobiz_prov = VobizProvider(bulk_vobiz_auth_id, bulk_vobiz_auth_token, default_from=bulk_vobiz_from_number)
+            try:
+                print(f"Bulk: Routing directly via Vobiz API from {bulk_vobiz_from_number} to {phone_str}")
+                vobiz_res = await vobiz_prov.trigger_outbound_call(
+                    to_phone_number=phone_str,
+                    lead_id=lead_id,
+                    company_id=company_id,
+                    from_phone_number=bulk_vobiz_from_number,
+                    base_url=current_base_url,
+                )
+                await db.calls.update_one(
+                    {"call_id": lead_id},
+                    {"$set": {
+                        "status": "Initiated",
+                        "provider": "vobiz",
+                        "caller_id": bulk_vobiz_from_number,
+                        "vobiz_request_uuid": vobiz_res.get("vobiz_request_uuid"),
+                    }},
+                )
+                try:
+                    company_engine = (company.get("conversation_engine") if company else None) or "decoupled"
+                    if company_engine == "decoupled" and welcome_text:
+                        from routes.plivo_decoupled import prewarm_decoupled_greeting
+                        from services.bakbak_tts import bakbak_voice_for
+                        b_voice = bakbak_voice_for(None, text_hint=welcome_text)
+                        if b_voice:
+                            prewarm_decoupled_greeting(
+                                call_id=lead_id,
+                                company_id=company_id,
+                                welcome_text=welcome_text,
+                                bakbak_voice_id=b_voice["voice_id"],
+                                bakbak_language=b_voice["language"],
+                                bakbak_model=b_voice.get("model", "m1"),
+                            )
+                except Exception as pw_err:
+                    print(f"[PREWARM BULK NOTICE]: {pw_err}")
+                await asyncio.sleep(0.5)
+                continue
+            except Exception as e:
+                print(f"Bulk Vobiz dispatch error for {phone_str}: {e}")
+                await db.calls.update_one({"call_id": lead_id}, {"$set": {"status": "Failed"}})
+                await asyncio.sleep(0.5)
+                continue
+
         # Direct Plivo Dispatch in Bulk - mirrors the single-call /api/v1/calls/trigger
         # path: use the company's own Plivo account if configured, otherwise fall back
         # to Talkly's shared Plivo line. Without this fallback, every company on the
@@ -1704,7 +1844,7 @@ async def process_bulk_calls(contacts: list, campaign_language: str = "English",
             bulk_plivo_auth_id = company_telephony.get("account_sid")
             bulk_plivo_auth_token = company_telephony.get("auth_token")
             bulk_plivo_from_number = company_telephony.get("phone_number") or caller_id
-        elif not (company_telephony and company_telephony.get("mode") == "custom" and company_telephony.get("provider", "").lower() in ["twilio", "exotel"]):
+        elif not (company_telephony and company_telephony.get("mode") == "custom" and company_telephony.get("provider", "").lower() in ["twilio", "exotel", "vobiz"]):
             bulk_plivo_auth_id = os.environ.get("PLIVO_AUTH_ID")
             bulk_plivo_auth_token = os.environ.get("PLIVO_AUTH_TOKEN")
             bulk_plivo_from_number = os.environ.get("PLIVO_PHONE_NUMBER") or os.environ.get("TALKLY_SHARED_NUMBER", "+918065535758")
