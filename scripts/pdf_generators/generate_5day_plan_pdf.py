@@ -264,7 +264,7 @@ def build_pdf():
         pdf.cell(5, 4.5, chr(149), align='R')
         pdf.multi_cell(173, 4.5, f' {item}')
 
-    pdf.output('Talkly_5_Day_Sprint_Plan.pdf')
+    pdf.output('../../Talkly_5_Day_Sprint_Plan.pdf')
     print("PDF generated successfully: Talkly_5_Day_Sprint_Plan.pdf")
 
 if __name__ == '__main__':

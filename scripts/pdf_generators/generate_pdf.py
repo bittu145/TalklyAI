@@ -36,5 +36,5 @@ for title, body in content:
     pdf.chapter_title(title)
     pdf.chapter_body(body)
 
-pdf.output('Talkly_Technical_Document.pdf')
+pdf.output('../../Talkly_Technical_Document.pdf')
 print("PDF created successfully")

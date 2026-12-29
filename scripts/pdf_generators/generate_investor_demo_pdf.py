@@ -402,7 +402,9 @@ def build_pdf():
         "RULE 3: End on the Numbers. Always transition immediately from the WhatsApp ping into the 10x ROI comparison table."
     ], "amber")
 
-    output_path = os.path.join(os.getcwd(), "Talkly_Investor_Demo_Presentation_Guide.pdf")
+    # Output to repo root regardless of where the script is invoked from
+    root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    output_path = os.path.join(root_dir, "Talkly_Investor_Demo_Presentation_Guide.pdf")
     pdf.output(output_path)
     print(f"PDF generated successfully at: {output_path}")
 

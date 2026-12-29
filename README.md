@@ -161,6 +161,6 @@ npm run build
 ## Documentation
 
 - **[docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md)** — Architecture diagram, folder map, API routers, voice pipelines, MongoDB collections, auth/multi-tenancy, deployment, and troubleshooting.
-- `technical_document.md` — Earlier architecture notes (some telephony sections predate the Plivo/Sarvam/Bakbak migration; prefer `docs/PROJECT_GUIDE.md` for current setup).
+- `docs/architecture/technical_document.md` — Earlier architecture notes (some telephony sections predate the Plivo/Sarvam/Bakbak migration; prefer `docs/PROJECT_GUIDE.md` for current setup).
 - `render.yaml` — Render deployment configuration for the backend Docker service.
 - `backend/.env.example` & `.env.example` — Full environment variable templates.
